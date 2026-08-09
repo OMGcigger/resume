@@ -1,0 +1,243 @@
+syntax = "proto3";
+
+package resume;
+option go_package = "./resume";
+
+// ========== 通用 ==========
+message CommonReply {
+  int32  code = 1;
+  string msg  = 2;
+}
+
+// ========== Auth 认证 ==========
+message RegisterReq {
+  string username = 1;
+  string password = 2;
+  string role     = 3;    // "hr" / "candidate"
+}
+message RegisterResp {
+  int64  user_id = 1;
+  string token   = 2;
+}
+message LoginReq {
+  string username = 1;
+  string password = 2;
+  string role     = 3;    // 登录时指定角色，防止HR登候选人端
+}
+message LoginResp {
+  int64  user_id = 1;
+  string token   = 2;
+  string role    = 3;
+}
+service AuthService {
+  rpc Register(RegisterReq) returns (RegisterResp);
+  rpc Login(LoginReq) returns (LoginResp);
+}
+
+// ========== Position 岗位 ==========
+message Position {
+  int64  id           = 1;
+  int64  hr_id        = 2;
+  string title        = 3;
+  string description  = 4;
+  string requirements = 5;
+  string status       = 6;    // "open" / "closed"
+  string created_at   = 7;
+}
+message CreatePositionReq {
+  int64  hr_id        = 1;
+  string title        = 2;
+  string description  = 3;
+  string requirements = 4;
+}
+message UpdatePositionReq {
+  int64  position_id  = 1;
+  int64  hr_id        = 2;
+  string title        = 3;
+  string description  = 4;
+  string requirements = 5;
+  string status       = 6;
+}
+message DeletePositionReq {
+  int64 position_id = 1;
+  int64 hr_id       = 2;
+}
+message ListPositionsReq {
+  int32  page      = 1;
+  int32  page_size = 2;
+  string status    = 3;    // 空=全部, "open"/"closed"
+}
+message ListPositionsResp {
+  repeated Position list  = 1;
+  int64             total = 2;
+}
+message GetPositionReq {
+  int64 position_id = 1;
+}
+service PositionService {
+  rpc CreatePosition(CreatePositionReq) returns (CommonReply);
+  rpc UpdatePosition(UpdatePositionReq) returns (CommonReply);
+  rpc DeletePosition(DeletePositionReq) returns (CommonReply);
+  rpc ListPositions(ListPositionsReq) returns (ListPositionsResp);
+  rpc GetPosition(GetPositionReq)     returns (Position);
+  rpc ListMyPositions(ListPositionsReq) returns (ListPositionsResp);
+}
+
+// ========== Resume 简历 ==========
+message UploadResumeReq {
+  int64  user_id   = 1;
+  string file_name = 2;
+  bytes  file_data = 3;
+}
+message UploadResumeResp {
+  int64  resume_id = 1;
+  string file_url  = 2;
+}
+message DownloadResumeReq {
+  int64 resume_id = 1;
+}
+message DownloadResumeResp {
+  string file_name = 1;
+  bytes  file_data = 2;
+}
+message Resume {
+  int64  id        = 1;
+  int64  user_id   = 2;
+  string file_name = 3;
+  string file_url  = 4;
+  int64  file_size = 5;
+  string file_type = 6;
+  string created_at = 7;
+}
+message GetMyResumesReq {
+  int64 user_id = 1;
+}
+message GetMyResumesResp {
+  repeated Resume list = 1;
+}
+message DeleteResumeReq {
+  int64 user_id   = 1;
+  int64 resume_id = 2;
+}
+message GetResumeTextReq {
+  int64 resume_id = 1;
+}
+message GetResumeTextResp {
+  string file_name = 1;
+  string file_type = 2;
+  string text      = 3;
+}
+service ResumeService {
+  rpc UploadResume(UploadResumeReq)     returns (UploadResumeResp);
+  rpc DownloadResume(DownloadResumeReq) returns (DownloadResumeResp);
+  rpc GetMyResumes(GetMyResumesReq)     returns (GetMyResumesResp);
+  rpc DeleteResume(DeleteResumeReq)     returns (CommonReply);
+  rpc GetResumeText(GetResumeTextReq)   returns (GetResumeTextResp);
+}
+
+// ========== Application 投递 ==========
+message ApplyReq {
+  int64 user_id     = 1;
+  int64 position_id = 2;
+  int64 resume_id   = 3;
+}
+message Application {
+  int64  id          = 1;
+  int64  position_id = 2;
+  int64  user_id     = 3;
+  int64  resume_id   = 4;
+  string status      = 5;
+  string created_at  = 6;
+  string candidate_name  = 7;
+  string candidate_phone = 8;
+  string resume_file_name = 9;
+  string resume_file_type = 10;
+  string position_title   = 11;
+}
+message ListAppByPositionReq {
+  int64 position_id = 1;
+  int32 page        = 2;
+  int32 page_size   = 3;
+}
+message ListAppByPositionResp {
+  repeated Application list = 1;
+  int64 total               = 2;
+}
+message ListMyAppReq {
+  int64 user_id = 1;
+}
+message ListMyAppResp {
+  repeated Application list = 1;
+}
+message WithdrawReq {
+  int64 user_id         = 1;
+  int64 application_id  = 2;
+}
+message UpdateAppStatusReq {
+  int64  application_id = 1;
+  string status         = 2;  // "approved" / "rejected"
+}
+service ApplicationService {
+  rpc Apply(ApplyReq)                   returns (CommonReply);
+  rpc ListAppByPosition(ListAppByPositionReq) returns (ListAppByPositionResp);
+  rpc ListMyApplications(ListMyAppReq)  returns (ListMyAppResp);
+  rpc Withdraw(WithdrawReq)             returns (CommonReply);
+  rpc UpdateStatus(UpdateAppStatusReq)  returns (CommonReply);
+}
+
+// ========== AI 对话 ==========
+message ChatReq {
+  int64  user_id  = 1;
+  string question = 2;
+  string role     = 3;    // "hr" / "candidate"
+}
+message ChatResp {
+  string answer = 1;
+}
+message ChatChunk {
+  string content = 1;     // 流式增量内容
+}
+message HistoryItem {
+  string question  = 1;
+  string answer    = 2;
+  string created_at = 3;
+}
+message LoadHistoryReq {
+  int64 user_id = 1;
+}
+message LoadHistoryResp {
+  repeated HistoryItem list = 1;
+}
+service AIService {
+  rpc Chat(ChatReq)             returns (ChatResp);
+  rpc ChatStream(ChatReq)       returns (stream ChatChunk);
+  rpc LoadHistory(LoadHistoryReq) returns (LoadHistoryResp);
+}
+
+// ========== Profile 个人档案 ==========
+message SaveProfileReq {
+  int64  user_id    = 1;
+  string name       = 2;
+  string phone      = 3;
+  string education  = 4;
+  string school     = 5;
+  string experience = 6;
+  string skills     = 7;
+}
+message GetProfileReq {
+  int64 user_id = 1;
+}
+message ProfileResp {
+  int64  user_id    = 1;
+  string name       = 2;
+  string phone      = 3;
+  string education  = 4;
+  string school     = 5;
+  string experience = 6;
+  string skills     = 7;
+}
+
+service ProfileService {
+  rpc SaveProfile(SaveProfileReq) returns (CommonReply);
+  rpc GetProfile(GetProfileReq)   returns (ProfileResp);
+}

@@ -1,0 +1,33 @@
+# Go
+*.exe
+*.test
+*.out
+/server
+/logic-grpc-service/server
+/web-gin-service/server
+
+# Node
+node_modules/
+dist/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Env & secrets
+.env
+*.local
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Uploaded files (二进制简历文件不应入库)
+*.docx
+*.doc
+*.pdf
+
+# Logs
+*.log

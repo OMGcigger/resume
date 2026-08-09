@@ -1,0 +1,118 @@
+services:
+  # ==================== 基础服务 ====================
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root123
+      MYSQL_DATABASE: resume
+    volumes:
+      - mysql_data:/var/lib/mysql
+    ports:
+      - "3306:3306"
+    command:
+      - --default-authentication-plugin=mysql_native_password
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    container_name: minio
+    restart: always
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: admin
+      MINIO_ROOT_PASSWORD: admin123
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    container_name: qdrant
+    restart: always
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  # ==================== 后端服务 ====================
+
+  logic-grpc-service:
+    build: ./logic-grpc-service
+    container_name: logic-grpc-service
+    restart: always
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: root
+      MYSQL_PASSWORD: root123
+      MYSQL_DBNAME: resume
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: admin
+      MINIO_SECRET_KEY: admin123
+      QDRANT_HOST: qdrant
+      QDRANT_PORT: "6334"
+      JWT_SECRET: resume-jwt-secret-key
+      DS_API_KEY: sk-ec1d471ed11146aeb8127886d0c81f1f
+      DS_BASE_URL: https://api.deepseek.com/v1
+      DS_MODEL: deepseek-chat
+      EMBED_API_KEY: sk-3e8ab69c40c84d7c8a35301a7feaa227
+      EMBED_BASE_URL: https://ws-cbipfz0q8rzuj0xv.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
+      EMBED_MODEL: qwen3.7-text-embedding
+    depends_on:
+      mysql:
+        condition: service_healthy
+      minio:
+        condition: service_started
+      qdrant:
+        condition: service_started
+
+  web-gin-service:
+    build:
+      context: .
+      dockerfile: ./web-gin-service/Dockerfile
+    container_name: web-gin-service
+    restart: always
+    ports:
+      - "8080:8080"
+    environment:
+      GRPC_ADDR: logic-grpc-service:50051
+      JWT_SECRET: resume-jwt-secret-key
+    depends_on:
+      - logic-grpc-service
+
+  # ==================== 前端服务 ====================
+
+  user-frontend:
+    build: ./user-frontend
+    container_name: user-frontend
+    restart: always
+    ports:
+      - "5173:80"
+    depends_on:
+      - web-gin-service
+
+  hr-frontend:
+    build: ./hr-frontend
+    container_name: hr-frontend
+    restart: always
+    ports:
+      - "5174:80"
+    depends_on:
+      - web-gin-service
+
+volumes:
+  mysql_data:
+  minio_data:
+  qdrant_data:
